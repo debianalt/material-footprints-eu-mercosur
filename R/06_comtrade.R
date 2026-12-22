@@ -8,7 +8,7 @@
 #   - Physical weight extracted from cache where isLeaf + netWgt reliable
 #   - USD deflated to constant 2015 prices (US BLS CPI-U, 2015 = 100)
 #   - Spearman rho correlation table (trade value vs. gap_rel, by country)
-#   - Fig 9 updated to 4 panels including material export intensity overlay (D)
+#   - Fig 9: 3 panels (the value-vs-gap overlay was dropped in the 2026-12 revision)
 #
 # All outputs generated from local cache — no new API calls if cache exists.
 #
@@ -16,7 +16,7 @@
 #   data/processed/comtrade_eu_mercosur.csv  — long, value + weight + const USD
 #   output/tables/comtrade_summary.csv        — annual totals (for 05_figures.R)
 #   output/tables/comtrade_gap_correlation.csv — Spearman rho by country
-#   output/figures/Fig9_comtrade_flows.tiff/.png — 4-panel figure
+#   output/figures/Fig9_comtrade_flows.tiff/.png — 3-panel figure
 # =============================================================================
 
 library(tidyverse)
@@ -407,7 +407,7 @@ cat("\nCorrelation table (trade flows vs. gap_rel):\n")
 print(corr_table, digits = 3)
 
 # =============================================================================
-# 11. Figure 9 — 4-panel: commodity composition + trends + country + overlay
+# 11. Figure 9 — 3 panels: commodity composition + total + country
 # =============================================================================
 
 pal_cat <- c(
@@ -420,6 +420,7 @@ pal_cat <- c(
 )
 
 pal_country <- c(ARG = "#D6604D", BRA = "#F4A582", PRY = "#92C5DE", URY = "#4393C3")
+lab_country <- c(ARG = "Argentina", BRA = "Brazil", PRY = "Paraguay", URY = "Uruguay")
 
 recession_bands <- tibble(
   xmin = c(2008, 2020) - 0.4,
@@ -474,74 +475,32 @@ p_c <- annual_by_country |>
   ) +
   geom_line(linewidth = 0.9) +
   geom_point(size = 2.0) +
-  scale_colour_manual(values = pal_country, name = NULL) +
-  scale_shape_manual( values = c(ARG = 16, BRA = 17, PRY = 15, URY = 18), name = NULL) +
+  scale_colour_manual(values = pal_country, name = NULL, labels = lab_country) +
+  scale_shape_manual( values = c(ARG = 16, BRA = 17, PRY = 15, URY = 18), name = NULL,
+                      labels = lab_country) +
   scale_x_continuous(breaks = seq(2000, 2022, 5)) +
   scale_y_continuous(labels = scales::comma,
                      name   = "Export value (billion 2015 USD)") +
   labs(x = NULL, title = "C. By exporting country") +
   theme_paper()
 
-# Panel D: export volume (bars) vs. material export intensity |gap_rel| (line)
-gap_mercosur <- panel_main |>
-  filter(bloc == "MERCOSUR", year >= 2000, year <= 2023) |>
-  group_by(year) |>
-  summarise(
-    mean_abs_gap = mean(abs(gap_rel), na.rm = TRUE),   # use |gap_rel| — both series increase
-    .groups = "drop"
-  )
-
-overlay_data <- comtrade_summary |>
-  left_join(gap_mercosur, by = "year")
-
-sf <- max(overlay_data$total_value_const_musd / 1000, na.rm = TRUE) /
-      (max(overlay_data$mean_abs_gap, na.rm = TRUE) * 1.15)
-
-p_d <- overlay_data |>
-  ggplot(aes(year)) +
-  geom_rect(
-    data = recession_bands, inherit.aes = FALSE,
-    aes(xmin = xmin, xmax = xmax, ymin = -Inf, ymax = Inf),
-    alpha = 0.12, fill = "grey40"
-  ) +
-  geom_col(aes(y = total_value_const_musd / 1000),
-           fill = "#2166AC", alpha = 0.35, width = 0.75) +
-  geom_line(aes(y = mean_abs_gap * sf),
-            colour = "#D6604D", linewidth = 1.25) +
-  geom_point(aes(y = mean_abs_gap * sf),
-             colour = "#D6604D", size = 2.2) +
-  scale_x_continuous(breaks = seq(2000, 2022, 5)) +
-  scale_y_continuous(
-    name     = "Exports to EU-27 (billion 2015 USD)",
-    labels   = scales::comma,
-    sec.axis = sec_axis(
-      transform = ~ . / sf,
-      name      = "Mean |gap_rel|",
-      labels    = scales::number_format(accuracy = 0.01)
-    )
-  ) +
-  labs(x = "Year",
-       title = "D. Volume vs. material export intensity") +
-  theme_paper() +
-  theme(
-    axis.title.y.right = element_text(colour = "#D6604D", size = 11),
-    axis.text.y.right  = element_text(colour = "#D6604D", size = 9.5)
-  )
-
-fig9 <- (p_a | p_b) / (p_c | p_d) +
-  plot_layout(guides = "collect") &
-  theme(legend.position   = "bottom",
+# El panel que superponía el valor exportado y |gap_rel| se retiró (revisión 2026-12):
+# un valor en dólares y un indicador físico no miden lo mismo y la figura sólo da
+# contexto comercial. La Tabla S16 conserva las correlaciones con su salvedad.
+fig9 <- p_a + p_b + p_c + guide_area() +
+  plot_layout(ncol = 2, guides = "collect") &
+  theme(legend.position   = "right",
         legend.box        = "vertical",
+        legend.box.just   = "left",
         legend.margin     = margin(2, 2, 2, 2),
-        legend.box.margin = margin(t = 4, r = 14, b = 0, l = 14),
         legend.key.width  = unit(14, "pt"),
-        legend.key.height = unit(10, "pt"),
-        plot.margin       = margin(6, 14, 6, 10))
+        legend.key.height = unit(12, "pt"),
+        plot.margin       = margin(6, 12, 6, 8))
 
 # Sin título embebido: el caption vive inline en el manuscrito junto al embed,
 # según convención Elsevier ("brief title, not on the figure itself").
 
-# Ancho único 190mm (= todas las figuras); alto 6.8in para los 4 paneles
+# Ancho único 190mm (= todas las figuras); alto 6.8in para los 3 paneles y la leyenda
 save_fig(fig9, "Fig9_comtrade_flows", h = 6.8)
 cat("Saved Fig9_comtrade_flows.tiff/.png\n")
 

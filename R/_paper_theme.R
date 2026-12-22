@@ -44,6 +44,20 @@ theme_paper <- function(base = 11) {
     )
 }
 
+# Notación única del indicador en todas las figuras (igual que en el texto:
+# gap con subíndice rel, en fracción y no en porcentaje).
+GAP_LAB   <- expression(gap[rel] ~ "= (MF − DMC)/MF")
+GAP_SHORT <- expression(gap[rel])
+DGAP_LAB  <- expression(Delta * gap[rel] ~ "(pp), relative to EC")
+# Convierte un rótulo de texto con 'gap_rel' o 'g_GDP' en expresión con subíndice.
+lab_expr <- function(x) {
+  x <- gsub('"', "", x, fixed = TRUE)
+  x <- paste0('paste("', x, '")')
+  x <- gsub("gap_rel", '", gap[rel], "', x, fixed = TRUE)
+  x <- gsub("g_GDP",   '", g[GDP], "',   x, fixed = TRUE)
+  parse(text = x)
+}
+
 # Exportación uniforme: ancho fijo, alto por contenido. TIFF 500 dpi (envío:
 # Elsevier pide >=500 dpi para arte combinado línea+color) + PNG 300 dpi
 # (preview Obsidian nítido), mismas dimensiones físicas.

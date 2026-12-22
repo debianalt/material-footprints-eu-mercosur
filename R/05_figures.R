@@ -153,8 +153,10 @@ fig5 <- fig5_data %>%
   geom_errorbar(aes(ymin = ci_lower, ymax = ci_upper),
                 position = position_dodge(0.7), width = 0.2, linewidth = 0.5) +
   scale_fill_manual(values = c(EU = COLS$EU, MERCOSUR = COLS$MERCOSUR)) +
+  scale_x_discrete(labels = function(x) paste0("R", x)) +
   labs(
-    x = "Latent regime", y = "Posterior-weighted share (%)",
+    x = "Latent regime (pooled HMM, K = 3)",
+    y = "Share of country-years (%), Viterbi-decoded",
     fill = NULL
   ) +
   theme_paper()
@@ -200,9 +202,10 @@ fig6 <- gap_annual %>%
   geom_hline(yintercept = 0, linetype = "dashed", color = "grey50", linewidth = 0.5) +
   scale_color_manual(values = c(EU = COLS$EU, MERCOSUR = COLS$MERCOSUR)) +
   scale_fill_manual(values  = c(EU = COLS$EU, MERCOSUR = COLS$MERCOSUR)) +
-  scale_y_continuous(labels = scales::percent_format(accuracy = 1)) +
+  scale_y_continuous(breaks = seq(-0.8, 0.4, 0.2),
+                     labels = scales::number_format(accuracy = 0.1)) +
   labs(
-    x = NULL, y = "Externalisation gap [(MF−DMC)/MF]",
+    x = NULL, y = GAP_LAB,
     color = NULL, fill = NULL
   ) +
   theme_paper()
@@ -219,11 +222,12 @@ save_fig(fig6, "Fig6_gap_trajectories", h = 5.0)
 threshold_x <- median(cty_summ$pct_R3,  na.rm = TRUE)  # % tiempo en SD+WD
 threshold_y <- median(cty_summ$med_gap, na.rm = TRUE)  # mediana del gap relativo
 
-# Etiquetas ISO a nombres cortos
+# Etiquetas: nombre completo del país (sin códigos que haya que explicar)
 cty_summ <- cty_summ %>%
   mutate(
-    label = countrycode(iso3, "iso3c", "iso2c"),
-    label = if_else(is.na(label), iso3, label)
+    label = countrycode(iso3, "iso3c", "country.name"),
+    label = if_else(is.na(label), iso3, label),
+    label = recode(label, "Czechia" = "Czech Republic")
   )
 
 # ggrepel necesario para etiquetas sin solapamiento
@@ -244,13 +248,16 @@ fig7 <- cty_summ %>%
   geom_hline(yintercept = threshold_y, linetype = "dotted", color = "grey40") +
   geom_hline(yintercept = 0, linetype = "dashed", color = "grey50", linewidth = 0.4) +
   geom_point(size = 3, alpha = 0.85) +
-  ggrepel::geom_text_repel(size = LBL - 0.6, max.overlaps = 20,
+  ggrepel::geom_text_repel(size = 8.5 / .pt, max.overlaps = Inf, force = 2,
+                           box.padding = 0.35, point.padding = 0.25,
+                           segment.size = 0.25, segment.colour = "grey55",
                            min.segment.length = 0, seed = 42, show.legend = FALSE) +
   scale_color_manual(values = c(EU = COLS$EU, MERCOSUR = COLS$MERCOSUR)) +
-  scale_y_continuous(labels = scales::percent_format(accuracy = 1)) +
+  scale_y_continuous(breaks = seq(-0.6, 0.6, 0.2),
+                     labels = scales::number_format(accuracy = 0.1)) +
   labs(
     x = "Time in decoupling states (SD+WD), % of years 1995–2024",
-    y = "Median externalisation gap [(MF−DMC)/MF]",
+    y = expression("Median " * gap[rel] ~ "= (MF − DMC)/MF"),
     color = NULL
   ) +
   theme_paper()
@@ -318,12 +325,16 @@ if (file.exists(robustness_path)) {
     filter(model %in% c("EU_only", "MERCOSUR_only")) %>%
     ggplot(aes(x = factor(regime), y = mean_dwell_time, fill = model)) +
     geom_col(position = position_dodge(0.7), width = 0.6, alpha = 0.85) +
+    geom_text(aes(label = dominant_tapio, y = mean_dwell_time + 0.12),
+              position = position_dodge(0.7), size = LBL * 0.85, colour = "grey20") +
+    scale_x_discrete(labels = function(x) paste0("R", x)) +
     scale_fill_manual(values = c(EU_only       = COLS$EU,
                                   MERCOSUR_only = COLS$MERCOSUR),
                       labels = c(EU_only = "EU (separate HMM)",
                                  MERCOSUR_only = "MERCOSUR (separate HMM)")) +
     labs(
-      x = "Regime", y = "Mean dwell time (years)",
+      x = "Regime of each bloc-specific HMM (label: dominant Tapio state)",
+      y = "Mean dwell time (years)",
       fill = NULL
     ) +
     theme_paper()
